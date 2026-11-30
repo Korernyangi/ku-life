@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { supabaseClients } from './supabase.js';
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+const schoolEmail = /^[^@\s]+@korea\.ac\.kr$/i;
+const schemaErrors = ['PGRST202', 'PGRST204', 'PGRST205', '42883', '42P01', '42703'];
 
 export function rewindHandler(method, action) {
   return async (req, res) => {
@@ -11,22 +13,29 @@ export function rewindHandler(method, action) {
       return res.status(405).json({});
     }
     const token = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
-    if (!token) return res.status(401).json({});
+    if (!token) return res.status(401).json({ error: 'REWIND_SESSION_INVALID' });
     try {
       const { db, auth } = supabaseClients();
       const { data, error } = await auth.getUser(token);
       if (error && (!error.status || error.status >= 500)) throw error;
-      if (error || !data?.user) return res.status(401).json({});
+      if (error || !data?.user) return res.status(401).json({ error: 'REWIND_SESSION_INVALID' });
       const user = data.user;
+      if (!user.email_confirmed_at || !schoolEmail.test(user.email ?? '')) {
+        return res.status(403).json({ error: 'REWIND_SCHOOL_EMAIL_REQUIRED' });
+      }
       const nickname = user.user_metadata?.nickname;
-      if (!user.email_confirmed_at || !/^[^@\s]+@korea\.ac\.kr$/i.test(user.email ?? '')
-        || typeof nickname !== 'string' || !nickname.trim() || nickname.trim().length > 20) {
-        return res.status(403).json({});
+      if (typeof nickname !== 'string' || !nickname.trim() || nickname.trim().length > 20) {
+        return res.status(403).json({ error: 'REWIND_NICKNAME_REQUIRED' });
       }
       return await action(req, res, db, user.id);
     } catch (error) {
-      console.error('[rewind] request failed', error.code ?? error.name);
-      return res.status(503).json({ error: 'REWIND_UNAVAILABLE' });
+      const code = error?.code;
+      const reason = error?.message === 'SUPABASE_CONFIGURATION_MISSING' ? 'REWIND_CONFIGURATION_MISSING'
+        : schemaErrors.includes(code) ? 'REWIND_SCHEMA_MISSING'
+        : code === '42501' ? 'REWIND_DATABASE_PERMISSION'
+        : 'REWIND_UNAVAILABLE';
+      console.error('[rewind] request failed', reason);
+      return res.status(503).json({ error: reason });
     }
   };
 }
