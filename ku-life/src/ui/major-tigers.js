@@ -25,12 +25,16 @@ export const tigerCostumes = new Map(Object.entries(majorsByCostume)
 
 const portraitImages = new Map();
 
+export function tigerCostume(majorId) {
+  return tigerCostumes.get(majorId) ?? 'campus';
+}
+
 export function tigerUrl(majorId) {
-  return `${import.meta.env.BASE_URL}characters/${tigerCostumes.get(majorId) ?? 'campus'}.webp`;
+  return `${import.meta.env.BASE_URL}characters/${tigerCostume(majorId)}.webp`;
 }
 
 function loadTiger(majorId, upperBody) {
-  const costume = tigerCostumes.get(majorId) ?? 'campus';
+  const costume = tigerCostume(majorId);
   const url = upperBody ? `${import.meta.env.BASE_URL}characters/portraits/${costume}.webp` : tigerUrl(majorId);
   if (!portraitImages.has(url)) {
     const image = new Image();

@@ -380,6 +380,15 @@ thead, tfoot { background: #f4e5cb; }
   background: #15101b;
   border: 1px solid #714e62;
 }
+.film-scene:not([hidden]) {
+  position: absolute;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  clip-path: inset(7.222% 0 20.556%);
+  pointer-events: none;
+}
+.film-status { margin: 0; font-size: .875rem; color: #e9cdba; }
 .film-memory:not([hidden]) {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -417,7 +426,8 @@ thead, tfoot { background: #f4e5cb; }
   width: var(--film-width);
 }
 .film-actions:has([data-film-expand]:not([hidden])) { grid-template-columns: auto minmax(32px, 1fr) repeat(4, auto); }
-.ending-cinema:fullscreen { --film-width: min(100%, 1728px, max(280px, calc(178svh - 260px))); }
+.ending-cinema:fullscreen, .ending-cinema.film-expanded { --film-width: min(100%, 1728px, max(280px, calc(178svh - 260px))); }
+.ending-cinema.film-expanded { position: fixed; inset: 0; z-index: 10; overflow: auto; }
 .film-actions input { width: 100%; min-width: 0; accent-color: #ebbf9a; }
 .film-actions button { min-height: 42px; padding: 6px 9px; font-size: .875rem; }
 .film-time { color: #e9cdba; font-size: .875rem; font-variant-numeric: tabular-nums; }

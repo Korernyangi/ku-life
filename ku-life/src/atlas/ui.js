@@ -1,5 +1,5 @@
 import { drawPixelBackground } from '../ui/pixel-backgrounds.js';
-import { paintTigerPortrait } from '../ui/major-tigers.js';
+import { paintTigerPortrait, tigerCostume } from '../ui/major-tigers.js';
 import { drawFestivalPhoto } from '../ui/ending-clues.js';
 import { AtlasGame } from './game.js';
 import { EXPERIENCES, ITEMS, LEGACY_ENDINGS, RULES, STATS, STATUSES, cashText } from './config.js';
@@ -696,25 +696,34 @@ function openEndingFilm(ending) {
   const cafeCut = ending.id === 'cafe' ? cafeFilmPlan(game.state.history) : null;
   const url = cafeCut ? cafeFilmCuts[cafeCut.cut] : endingFilms.get(ending.id);
   if (!url) return false;
+  const filmId = cafeCut && cafeCut.cut !== 'full' ? `cafe-${cafeCut.cut}` : ending.id;
+  const majorId = game.state.majorId;
+  const costume = tigerCostume(majorId);
+  const personalize = costume !== 'campus';
   root.innerHTML = `<main class="ending-cinema" aria-labelledby="film-title">
     <h1 id="film-title" tabindex="-1">${escape(ending.title)}</h1>
     <div class="film-frame">
       <video src="${escape(url)}" muted playsinline preload="metadata" aria-label="픽셀 엔딩 영상"></video>
+      <canvas class="film-scene" aria-hidden="true" hidden></canvas>
       ${festivalFilmMemory(ending.id, game.state.history)}
       ${cafeCut ? '<p class="cafe-film-date" hidden></p>' : ''}
     </div>
     <div class="film-actions">
-      <button type="button" class="secondary" data-film-play>재생</button>
+      <button type="button" class="secondary" data-film-play ${personalize ? 'disabled' : ''}>재생</button>
       <input type="range" min="0" max="1" step=".1" value="0" aria-label="영상 재생 위치" disabled>
       <span class="film-time" aria-hidden="true">0:00</span>
       <button type="button" class="secondary" data-film-sound>소리 켜기</button>
       <button type="button" class="secondary" data-film-expand aria-label="전체 화면" title="전체 화면" hidden>⛶</button>
       <button type="button" class="secondary" data-film-finish>결과 보기</button>
     </div>
+    <p class="film-status" role="status" ${personalize ? '' : 'hidden'}>${personalize ? '학과 캐릭터를 불러오는 중…' : ''}</p>
   </main>`;
   const video = root.querySelector('video');
   video.muted = true;
   const cinema = root.querySelector('.ending-cinema');
+  const frameCanvas = root.querySelector('.film-scene');
+  const filmStatus = root.querySelector('.film-status');
+  let unmountScene;
   const playback = root.querySelector('[data-film-play]');
   const sound = root.querySelector('[data-film-sound]');
   const memory = root.querySelector('.film-memory');
@@ -747,6 +756,7 @@ function openEndingFilm(ending) {
   const finish = (message = '') => {
     if (!root.contains(video)) return;
     video.pause();
+    unmountScene?.();
     notice = message;
     render(true);
   };
@@ -761,6 +771,12 @@ function openEndingFilm(ending) {
     expand.addEventListener('click', () => {
       const request = document.fullscreenElement === cinema ? document.exitFullscreen() : cinema.requestFullscreen();
       void request.catch(() => {});
+    });
+  } else if (personalize) {
+    expand.hidden = false;
+    expand.setAttribute('aria-pressed', 'false');
+    expand.addEventListener('click', () => {
+      expand.setAttribute('aria-pressed', String(cinema.classList.toggle('film-expanded')));
     });
   } else if (video.webkitEnterFullscreen) {
     expand.hidden = false;
@@ -780,7 +796,13 @@ function openEndingFilm(ending) {
   }
   root.querySelector('[data-film-finish]').addEventListener('click', () => finish());
   cinema.addEventListener('keydown', event => {
-    if (event.key === 'Escape') finish();
+    if (event.key !== 'Escape') return;
+    if (cinema.classList.contains('film-expanded')) {
+      cinema.classList.remove('film-expanded');
+      expand.setAttribute('aria-pressed', 'false');
+    } else {
+      finish();
+    }
   });
   video.addEventListener('ended', () => finish(), { once: true });
   video.addEventListener('error', () => finish('엔딩 영상을 불러오지 못했어요.'), { once: true });
@@ -789,8 +811,28 @@ function openEndingFilm(ending) {
   }
   updatePlayback();
   root.querySelector('#film-title').focus();
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    play();
+  const autoplay = () => {
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) play();
+  };
+  if (personalize) {
+    void import('../ui/ending-film-player.js')
+      .then(({ mountEndingFilm }) => mountEndingFilm(video, frameCanvas, filmId, costume))
+      .then(unmount => {
+        if (!video.isConnected) return;
+        unmountScene = unmount;
+        filmStatus.hidden = true;
+        video.setAttribute('aria-label', `${findMajor(majorId).name} 호랑이 엔딩 영상`);
+      })
+      .catch(() => {
+        filmStatus.textContent = '학과 캐릭터를 불러오지 못해 기본 영상으로 재생합니다.';
+      })
+      .finally(() => {
+        if (!video.isConnected) return;
+        playback.disabled = false;
+        autoplay();
+      });
+  } else {
+    autoplay();
   }
   return true;
 }
