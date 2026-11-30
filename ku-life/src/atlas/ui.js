@@ -1,5 +1,5 @@
 import { drawPixelBackground } from '../ui/pixel-backgrounds.js';
-import { drawPixelStudent } from '../ui/pixel-student.js';
+import { paintTigerPortrait } from '../ui/major-tigers.js';
 import { drawFestivalPhoto } from '../ui/ending-clues.js';
 import { AtlasGame } from './game.js';
 import { EXPERIENCES, ITEMS, LEGACY_ENDINGS, RULES, STATS, STATUSES, cashText } from './config.js';
@@ -265,21 +265,6 @@ function statIcons(key, value) {
   }).join('');
 }
 
-function paintProfile(canvas, id) {
-  const context = canvas.getContext('2d');
-  const seed = Array.from(id ?? '').reduce((value, character) => (Math.imul(value, 31) + character.charCodeAt(0)) >>> 0, 0);
-  const appearance = {
-    hairStyle: ['short', 'bob', 'medium', 'long'][seed & 3],
-    hairColor: ['#241b20', '#46302a', '#332637', '#44352e'][(seed >>> 2) & 3],
-    skinTone: ['#f2c49f', '#e9b995', '#c89771', '#a77655'][(seed >>> 4) & 3],
-    outfitColor: ['#8b1e2d', '#78364c', '#315061', '#39455f'][(seed >>> 6) & 3],
-    accessory: ['none', 'glasses', 'hairclip', 'earrings'][(seed >>> 8) & 3],
-  };
-  context.fillStyle = '#d9e5e8';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  drawPixelStudent(context, { appearance }, 4, 12, 4);
-}
-
 function statusIcons(ids) {
   if (!ids.length) return '';
   return `<ul class="status-icons" aria-label="현재 상태이상">${ids.map(id => {
@@ -308,7 +293,7 @@ function statPanel() {
   }).join('');
   return `
     <aside class="player-panel" aria-labelledby="player-title">
-      <canvas class="student-photo" width="96" height="112" role="img" aria-label="플레이어 증명사진"></canvas>
+      <canvas class="student-photo" width="96" height="112" role="img" aria-label="${escape(major ? major.name + ' 호랑이 캐릭터' : '호랑이 캐릭터')}"></canvas>
       <h2 id="player-title">학생 상태</h2>
       ${major ? `<p class="student-major">${escape(major.name)}</p>` : ''}
       <dl class="stat-list">${rows}</dl>
@@ -890,7 +875,7 @@ function render(focus = false) {
   } else if (screen === 'title') {
     root.innerHTML = titleScreen();
     const portrait = root.querySelector('.save-portrait');
-    if (portrait) paintProfile(portrait, saved.id);
+    if (portrait) paintTigerPortrait(portrait, saved.majorId);
     paintTrophy(root.querySelector('.entry-trophy canvas'));
   } else {
     const views = { event: showEvent, result: showReceipt, term: showTerm, career: showCareer, ended: showEnding };
@@ -903,7 +888,7 @@ function render(focus = false) {
       ${body}
       ${challengeRun ? '<p class="challenge-status notice" role="status"></p>' : ''}
     </div></main>`;
-    paintProfile(root.querySelector('.student-photo'), game.state.id);
+    paintTigerPortrait(root.querySelector('.student-photo'), game.state.majorId, { upperBody: true });
     paintSprites(root);
     const shop = root.querySelector('.shop');
     if (shop) updateShop(shop);
@@ -1139,7 +1124,7 @@ root.addEventListener('click', event => {
       break;
     case 'profile': {
       const ending = currentEnding();
-      showEndingProfile(root, game.state, game.gpa, ending, endingScore(game.state, game.gpa, ending.id), root.querySelector('.student-photo'));
+      showEndingProfile(root, game.state, game.gpa, ending, endingScore(game.state, game.gpa, ending.id));
       break;
     }
     case 'close-dialog':

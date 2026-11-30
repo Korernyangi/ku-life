@@ -136,7 +136,7 @@ button:disabled { cursor: default; }
 .entry-archive span { color: #723952; font-size: .8rem; font-variant-numeric: tabular-nums; }
 .entry-trophy { display: grid; place-items: center; }
 .entry-trophy canvas { width: 32px; height: 32px; image-rendering: pixelated; }
-.save-portrait { width: 39px; height: auto; image-rendering: pixelated; border: 2px solid #eed4a8; }
+.save-portrait { width: 39px; height: auto; border: 2px solid #eed4a8; }
 .atlas-dialog {
   width: min(630px, calc(100% - 32px));
   max-height: calc(100% - 36px);
@@ -166,6 +166,8 @@ button:disabled { cursor: default; }
 .major-list label span { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .major-list label small { display: block; color: var(--muted); font-size: .82rem; }
 .major-preview { min-height: 54px; padding: 8px 12px; border-left: 3px solid var(--crimson); background: #f4e9d6; }
+.major-preview:has(img) { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; }
+.major-preview img { width: 64px; height: 68px; object-fit: contain; }
 .major-preview strong { color: var(--crimson); }
 .admission-warning { color: var(--muted); font-size: .9rem; }
 .admission-dialog .actions { margin-top: 0; justify-content: flex-end; }
@@ -210,7 +212,6 @@ button:disabled { cursor: default; }
   margin: 0 auto 15px;
   border: 4px solid #f6e8ce;
   box-shadow: 0 0 0 1px #cba67d, 3px 3px 0 #291721;
-  image-rendering: pixelated;
 }
 .player-panel h2 { margin-bottom: 12px; }
 .stat-list { display: grid; gap: 4px; }

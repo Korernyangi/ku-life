@@ -1,3 +1,4 @@
+import { tigerUrl } from '../ui/major-tigers.js';
 import { majorEnding } from './endings.js';
 import { MAJOR_GROUPS, findMajor } from './majors.js';
 
@@ -47,11 +48,16 @@ export function openAdmission(root, previousTerm, onAdmit) {
       preview.textContent = '학과를 선택하면 대표 진로 두 가지를 볼 수 있어요.';
       return;
     }
+    const image = document.createElement('img');
+    image.src = tigerUrl(major.id);
+    image.alt = major.name + ' 호랑이 캐릭터';
+    const details = document.createElement('div');
     const heading = document.createElement('strong');
     heading.textContent = major.name + ' 대표 진로';
     const paths = document.createElement('p');
     paths.textContent = major.routes.map(id => majorEnding(id, major.id).title).join(' · ');
-    preview.append(heading, paths);
+    details.append(heading, paths);
+    preview.append(image, details);
   }
 
   function renderMajors() {

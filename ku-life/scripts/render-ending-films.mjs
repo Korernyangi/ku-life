@@ -11,7 +11,7 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { createCanvas, GlobalFonts, loadImage } from '@napi-rs/canvas';
 import { endingFilmAudio } from './ending-film-audio.mjs';
-import { drawPixelStudent } from '../src/ui/pixel-student.js';
+import { drawTiger } from '../src/ui/tiger-art.js';
 import { drawClueBear, drawClueCat, drawFestivalPhoto } from '../src/ui/ending-clues.js';
 import { ENDINGS } from '../src/atlas/endings.js';
 import { CAFE_SHOT_SECONDS } from '../src/atlas/cafe-film.js';
@@ -28,16 +28,32 @@ const filmFrame = createCanvas(canvas.width, canvas.height);
 const frameContext = filmFrame.getContext('2d');
 frameContext.scale(rasterScale, rasterScale);
 frameContext.imageSmoothingEnabled = false;
-const actor = createCanvas(64 * rasterScale, 76 * rasterScale);
+const actorSize = 92;
+const actor = createCanvas(actorSize * rasterScale, actorSize * rasterScale);
 const actorContext = actor.getContext('2d');
 actorContext.scale(rasterScale, rasterScale);
+actorContext.imageSmoothingEnabled = true;
 const font = process.env.ENDING_FILM_FONT ?? '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc';
 if (!GlobalFonts.registerFromPath(font, 'Ending Film Korean')) throw new Error('Korean film font could not be loaded');
 const dark = '#261c2d';
 const wood = '#6e4650';
 const cream = '#fae5b6';
-const friend = { hairStyle: 'bob', hairColor: '#39283f', skinTone: '#d5a183', outfitColor: '#476974', accessory: 'hairclip' };
-const owner = { ...friend, hairStyle: 'medium', outfitColor: '#526854', accessory: 'glasses' };
+const poses = [
+  'lead-sit', 'lead-cup', 'lead-serve', 'lead-step-a', 'lead-step-b', 'lead-step-pass',
+  'lead-crib', 'lead-listen', 'friend-sit', 'friend-greet', 'friend-step-a', 'friend-step-b',
+  'owner-sit', 'owner-key', 'owner-gesture', 'baby',
+  'psy-sit', 'soc-sit', 'media-sit', 'media-step-a', 'media-step-b', 'lead-key',
+  'lead-read', 'lead-bottle',
+];
+const cast = new Map(await Promise.all(poses.map(async pose => {
+  const path = fileURLToPath(new URL(`./ending-film-actors/${pose}.webp`, import.meta.url));
+  return [pose, await loadImage(path)];
+})));
+const walkCycles = {
+  lead: ['lead-step-a', 'lead-step-pass', 'lead-step-b', 'lead-step-pass'],
+  friend: ['friend-step-a', 'friend-step-b'],
+  media: ['media-step-a', 'media-step-b'],
+};
 const platePath = new URL('./ending-film-plates/', import.meta.url);
 const plates = new Map();
 const plateLights = {
@@ -78,26 +94,34 @@ function lines(x, y, widths, color = '#957679') {
   widths.forEach((w, index) => rect(x, y + index * 5, w, 2, color));
 }
 
-function student(x, y, appearance, scale = 2, stride = 0, pose = {}) {
-  const sway = Math.round(stride);
-  rect(x + scale * 2, y + scale * 36, scale * 20, 3, '#211b2c65');
-  rect(x + scale * 7, y + scale * 27, scale * 4, scale * 8 + sway, '#343344');
-  rect(x + scale * 13, y + scale * 27, scale * 4, scale * 8 - sway, '#454457');
-  rect(x + scale * 6, y + scale * 34 + sway, scale * 6, scale * 2, '#292634');
-  rect(x + scale * 12, y + scale * 34 - sway, scale * 6, scale * 2, '#292634');
-  actorContext.clearRect(0, 0, 64, 76);
-  drawPixelStudent(actorContext, { appearance, ...pose }, 0, 0, scale);
+function student(pose, x, ground, { height = 66, facing = 1 } = {}) {
+  actorContext.clearRect(0, 0, actorSize, actorSize);
+  actorContext.save();
+  actorContext.translate(actorSize / 2, 0);
+  actorContext.scale(facing, 1);
+  drawTiger(actorContext, cast.get(pose), -actorSize / 2, actorSize - height, actorSize, height);
+  actorContext.restore();
   if (sceneLight) {
     actorContext.globalCompositeOperation = 'source-atop';
-    const rim = actorContext.createLinearGradient(0, 0, 24 * scale, 0);
+    const rim = actorContext.createLinearGradient(0, 0, actorSize, 0);
     rim.addColorStop(0, sceneLight[0]);
     rim.addColorStop(.48, '#ffffff00');
     rim.addColorStop(1, sceneLight[1]);
     actorContext.fillStyle = rim;
-    actorContext.fillRect(0, 0, 24 * scale, 31 * scale);
+    actorContext.fillRect(0, 0, actorSize, actorSize);
     actorContext.globalCompositeOperation = 'source-over';
   }
-  ctx.drawImage(actor, Math.round(x), Math.round(y - Math.abs(sway) * .5), 64, 76);
+  ctx.drawImage(actor, Math.round(x - actorSize / 2), Math.round(ground - actorSize), actorSize, actorSize);
+}
+
+function walkingStudent(role, from, to, progress, ground, { height = 66 } = {}) {
+  const x = walk(from, to, progress);
+  const step = Math.abs(x - from) / (height * .11);
+  const cycle = walkCycles[role];
+  const pose = cycle[Math.floor(step) % cycle.length];
+  const bob = Math.sin(step * Math.PI) ** 2 * 1.35;
+  rect(x - height * .24, ground, height * .48, 2, '#211b2c55');
+  student(pose, x, ground - bob, { height, facing: Math.sign(to - from) });
 }
 
 function setPlate(id, tint) {
@@ -182,19 +206,10 @@ function schedule(x, y, mark) {
   if (mark) drawMark(inkCircle, x + 26, y + 21, 1.5, '#bd536c');
 }
 
-function bottle(x, y, s = 1) {
-  rect(x + 5 * s, y, 8 * s, 4 * s, '#ecae86');
-  rect(x + 3 * s, y + 4 * s, 12 * s, 4 * s, '#a8bed6');
-  rect(x, y + 8 * s, 18 * s, 23 * s, '#fbf0cc');
-  rect(x + 2 * s, y + 12 * s, 4 * s, 16 * s, '#fff7e2');
-  rect(x + 12 * s, y + 15 * s, 4 * s, 2 * s, '#c095a0');
-  rect(x + 12 * s, y + 21 * s, 4 * s, 2 * s, '#c095a0');
-}
-
 function familyPlan(t) {
   setPlate('cafe', '#3d25352e');
-  student(80, 54);
-  student(198, 55, friend);
+  student(t < .48 ? 'lead-read' : 'lead-sit', 101, 131, { height: 61 });
+  student(t < .48 ? 'friend-sit' : 'friend-greet', 222, 130, { height: 60, facing: -1 });
   counter(110);
   schedule(104, 104, t > .27);
   schedule(160, 105, t > .48);
@@ -260,13 +275,13 @@ function familyTogether(t) {
 function nursery(t) {
   setPlate('nursery', '#21182c2d');
   rect(188, 105, 46, 11, '#a097b1');
-  rect(192, 101, 11, 10, '#e7bd99');
-  rect(194, 101, 5, 2, '#c28d70');
-  rect(203, 104, 24, 5, Math.sin(t * 14) > .6 ? '#b5aec5' : '#a097b1');
-  for (let x = 190; x < 233; x += 9) rect(x, 101, 2, 16, '#694459');
-  const step = t < .56 ? Math.sin(t * 22) * 2 : 0;
-  student(walk(18, 87, t * 1.8), 59, friend, 2, step, { gaze: t > .48 ? 1 : 0, blink: t > .31 && t < .36 });
-  student(walk(260, 250, t * 1.8), 58, undefined, 2, -step, { gaze: t > .48 ? -1 : 0 });
+  student('baby', 206, 109 + Math.sin(t * 14) * .3, { height: 21 });
+  rect(210, 106, 20, 8, '#a097b1');
+  for (let x = 190; x < 233; x += 8) rect(x, 104, 2, 13, '#694459');
+  if (t < .58) walkingStudent('friend', 31, 162, t / .58, 133);
+  else student('friend-sit', 164, 134, { height: 59 });
+  if (t < .58) walkingStudent('lead', 288, 253, t / .58, 132);
+  else student('lead-crib', 247, 133, { height: 56, facing: -1 });
 }
 
 function nightShift(t) {
@@ -276,9 +291,8 @@ function nightShift(t) {
   panel(190, 28, 94, 102, '#af99a5', '#705a72');
   rect(194, 68, 85, 3, '#776077');
   schedule(214, 76, true);
+  student('lead-bottle', walk(135, 161, t * 1.4), 140, { height: 68 });
   counter(122);
-  bottle(walk(81, 145, t * 1.4), 66, 2);
-  rect(walk(31, 95, t * 1.4), 113, 53, 13, '#be8c76');
   panel(37, 97, 68, 40, '#4b3b56');
   if (t < .47) {
     const glow = Math.sin(t * 53) > 0;
@@ -286,15 +300,15 @@ function nightShift(t) {
   }
   label(t < .47 ? '알람 켬' : '알람 끔', 71, 121, 13, t < .47 ? '#f7b29d' : '#b7d3be', 'center');
   const press = walk(142, 103, (t - .26) / .21) + walk(0, 37, (t - .51) / .30);
-  rect(press, 110, 24, 9, '#d49885');
-  rect(press, 110, 8, 6, '#e6b29b');
-  rect(press + 18, 108, 6, 14, '#7596b8');
+  rect(press + 13, 110, 18, 9, '#843d51');
+  rect(press + 6, 110, 9, 8, '#f3d8c1');
+  rect(press + 3, 112, 8, 5, '#fff3e2');
 }
 
 function counseling(t) {
   setPlate('counseling', '#5540532b');
-  student(69, 59);
-  student(206, 56, owner);
+  student(t < .57 ? 'lead-read' : 'lead-sit', 91, 132, { height: 59 });
+  student(t < .45 ? 'owner-gesture' : 'owner-sit', 226, 130, { height: 61, facing: -1 });
   counter(110, '#8f6664');
   paper(walk(170, 127, t * 1.5), 100, 51, 33);
   cup(218, 105, '#9ab2ae', t);
@@ -356,18 +370,17 @@ function cafeWindow(t, moment) {
   }
   if (alone && t < .55) {
     const outside = walk(78, -14, t / .55);
-    drawPixelStudent(ctx, { appearance: friend }, outside, 39, .58);
+    student(walkCycles.friend[Math.floor(t * 21) % 2], outside + 7, 57, { height: 18, facing: -1 });
     rect(outside, 39, 14, 19, '#7083a933');
   }
   rect(209, 86, 33, 7, '#a67072');
   rect(211, 93, 29, 17, '#805361');
   const departure = clamp((t - .55) / .30, 1);
-  const step = Math.sin(departure * 17) * 3;
-  const leavingX = past ? walk(72, -45, departure) : 72;
-  student(leavingX, 59, undefined, 2, past ? step : 0, { gaze: alone ? -1 : 1, blink: t > .38 && t < .43 });
+  if (past && t > .55) walkingStudent('lead', 94, -23, departure, 135);
+  else student(t < .34 ? 'lead-cup' : 'lead-sit', 94, 132, { height: 60, facing: alone ? -1 : 1 });
   if (!alone) {
-    const x = past ? 200 : walk(200, 324, departure);
-    student(x, 60, friend, 2, past ? 0 : step, { gaze: -1, blink: t > .29 && t < .34 });
+    if (!past && t > .55) walkingStudent('friend', 222, 346, departure, 134);
+    else student('friend-sit', 222, 131, { height: 59, facing: -1 });
   }
   counter(110);
   cup(103, 106, '#b7859f', past || (!alone && t < .26) ? t : null);
@@ -418,22 +431,12 @@ function key(x, y) {
 
 function cafeHandoff(t) {
   setPlate('cafe', '#392c5158');
-  student(69, 43, undefined, 2, 0, { gaze: 1, blink: t < .24 && t > .20 });
-  student(208, 43, owner, 2, 0, { gaze: -1 });
+  student(t > .63 ? 'lead-key' : 'lead-listen', 104, 132, { height: 72 });
+  student(t > .20 && t < .68 ? 'owner-key' : 'owner-gesture', 216, 131, { height: 70, facing: -1 });
   counter(106, '#4d3946');
   paper(36, 102, 58, 27);
-  const slide = walk(177, 123, (t - .31) / .23);
-  const reach = walk(92, 124, (t - .67) / .15);
-  if (t > .20 && t < .63) {
-    rect(slide + 59, 107, 42, 10, '#4c6153');
-    rect(slide + 50, 108, 11, 8, '#d8ae8c');
-  }
-  key(slide, 109);
-  if (t > .67) {
-    rect(78, 125, reach - 68, 12, '#893f4f');
-    rect(reach + 1, 122, 13, 11, '#e0ad8d');
-    if (t > .83) rect(141, 122, 5, 4, '#e0ad8d');
-  }
+  const slide = walk(171, 126, (t - .31) / .23);
+  if (t > .24 && t < .85) key(slide, 105);
 }
 
 function cafeOpening(t) {
@@ -441,7 +444,8 @@ function cafeOpening(t) {
   const signWidth = 46 - Math.round(Math.max(0, .11 - Math.abs(t - .36)) * 380);
   panel(274 - signWidth / 2, 68, signWidth, 24, '#eec19a', '#694451');
   if (signWidth > 36) label(t < .36 ? '준비 중' : '영업 중', 274, 84, 11, dark, 'center');
-  student(walk(95, 216, t * 1.7), 65, undefined, 2, t < .66 ? Math.sin(t * 40) * 3 : 0);
+  if (t < .61) walkingStudent('lead', 117, 237, t / .61, 137);
+  else student('lead-listen', 237, 137);
 }
 
 function cafeDoorMatch(t, opening) {
@@ -466,12 +470,12 @@ function cafeDoorMatch(t, opening) {
   rect(278, 16, 2, 8, '#a28665');
   rect(275 + 4 * swing, 24, 8, 4, '#ddb16e');
   rect(273 + 4 * swing, 28, 12, 2, '#eed69c');
-  const entry = walk(315, 229, (t - .31) / .36);
-  if (t > .31) student(entry, 57, friend, 1.75, t < .67 ? Math.sin(t * 61) * 2 : 0, { gaze: -1 });
+  if (t > .31 && t < .67) walkingStudent('friend', 334, 247, (t - .31) / .36, 122, { height: 60 });
+  else if (t >= .67) student('friend-greet', 247, 124, { height: 61, facing: -1 });
 
-  if (!opening) student(25, 46, owner, 1.8, 0, { gaze: 1 });
-  const headY = opening ? 47 : walk(53, 47, (t - .24) / .34);
-  student(77, headY, undefined, 2, 0, { gaze: t > .24 ? 1 : 0, blink: t > .66 && t < .70 });
+  if (!opening) student('owner-gesture', 45, 119, { height: 67 });
+  const ground = opening ? 120 : walk(126, 120, (t - .24) / .34);
+  student(opening && t > .46 ? 'lead-serve' : 'lead-listen', 101, ground, { height: 70 });
   rect(90, 88, 22, 23, '#564150');
   rect(90, 88, 2, 20, '#a37b77');
   rect(103, 88, 2, 18, '#a37b77');
@@ -515,10 +519,10 @@ function cafePayday(t) {
 
 function cafeShortShift(t) {
   setPlate('cafe', '#58345242');
-  student(50, 42, undefined, 1.9, 0, { gaze: 1 });
-  student(139, 56, friend, 1.8, 0, { gaze: -1 });
-  student(196, 55, { ...friend, outfitColor: '#8d5470' }, 1.8, 0, { blink: t > .31 && t < .36 });
-  student(245, 55, { ...friend, hairStyle: 'short', outfitColor: '#a97061' }, 1.8);
+  student(t > .22 && t < .66 ? 'lead-serve' : 'lead-listen', 73, 127, { height: 70 });
+  student('friend-sit', 156, 124, { height: 55, facing: -1 });
+  student('psy-sit', 213, 124, { height: 56, facing: -1 });
+  student('soc-sit', 266, 125, { height: 57, facing: -1 });
   counter(106, '#885552');
   paper(217, 104, 51, 29);
   const slide = walk(91, 152, (t - .22) / .41);
@@ -586,15 +590,13 @@ function groupOrder(t) {
     rect(319 - opened, 106, opened + 1, 5, '#f1bd8d');
   }
   rect(294, 76, 4, 8, '#d2a279');
-  student(13, 63, undefined, 2, 0, { gaze: t > .37 ? 1 : 0 });
-  student(75, 68, friend, 2, 0, { gaze: t > .35 ? 1 : 0, blink: t > .17 && t < .21 });
-  student(128, 67, { ...friend, outfitColor: '#926166' }, 2, 0, { gaze: t > .39 ? 1 : 0 });
-  student(181, 68, { ...friend, hairStyle: 'short', outfitColor: '#5d7161' }, 2, 0, { gaze: t > .44 ? 1 : 0, blink: t > .31 && t < .36 });
-  if (t > .32) {
-    const stride = t < .66 ? Math.sin((t - .32) * 56) * 4 : 0;
-    const sit = walk(0, 4, (t - .68) / .15);
-    student(walk(318, 244, (t - .32) / .34), 62 + sit, { ...friend, hairStyle: 'long', outfitColor: '#82668a' }, 2, stride, { gaze: -1 });
-  } else {
+  student(t > .67 ? 'lead-cup' : 'lead-sit', 33, 132, { height: 58 });
+  student(t > .49 ? 'friend-greet' : 'friend-sit', 93, 132, { height: 58 });
+  student('psy-sit', 146, 133, { height: 57 });
+  student('soc-sit', 200, 132, { height: 58 });
+  if (t > .32 && t < .66) walkingStudent('media', 335, 266, (t - .32) / .34, 131, { height: 65 });
+  else if (t >= .66) student('media-sit', 266, 131, { height: 58, facing: -1 });
+  else {
     rect(254, 90, 28, 21, '#ad7f78');
     rect(252, 88, 32, 4, '#ebba92');
   }
@@ -607,42 +609,20 @@ function groupOrder(t) {
 
 function cupHandoff(t) {
   setPlate('cafe', '#331e3468');
-  counter(81, '#805750');
-  rect(14, 89, 289, 50, '#dda77d');
+  const reach = walk(80, 105, (t - .05) / .32);
+  const receive = walk(246, 216, (t - .34) / .30);
+  student(t > .69 ? 'lead-sit' : 'lead-serve', reach, 128, { height: 84 });
+  student(t > .42 ? 'friend-greet' : 'friend-sit', receive, 128, { height: 81, facing: -1 });
+
+  counter(111, '#805750');
+  rect(14, 119, 289, 28, '#dda77d');
   for (let i = 0; i < 15; i++) {
     const x = 19 + i * 71 % 246;
-    rect(x, 92 + i * 13 % 43, 15 + i * 9 % 33, 1, '#f6c68885');
+    rect(x, 121 + i * 13 % 27, 15 + i * 9 % 33, 1, '#f6c68885');
   }
-  const x = walk(110, 205, (t - .14) / .43);
-  const lift = walk(0, 9, (t - .56) / .18);
-  const reach = walk(3, x + 8, t * 4) - walk(0, 60, (t - .57) / .27);
-  const receive = walk(320, 244, (t - .36) / .21);
-  rect(0, 91, Math.max(0, reach - 25), 24, '#765274');
-  rect(0, 92, Math.max(0, reach - 28), 4, '#a77b9a');
-  rect(0, 112, Math.max(0, reach - 26), 3, '#543b5c');
-  rect(reach - 33, 92, 7, 23, '#946983');
-  rect(reach - 31, 92, 11, 22, '#edc1a0');
-  rect(reach - 21, 96, 23, 15, '#dcb091');
-  rect(reach - 18, 96, 16, 4, '#f3c9a6');
-  rect(reach - 17, 103, 17, 1, '#b67e71');
-  rect(reach - 16, 108, 15, 1, '#c69280');
-  rect(receive + 16, 104 - lift, Math.max(0, 320 - receive - 16), 22, '#506980');
-  rect(receive + 8, 107 - lift, 10, 16, '#95b1b3');
-  rect(receive - 3, 108 - lift, 13, 13, '#d3a184');
-  if (t > .45) {
-    const upper = walk(323, 251, (t - .45) / .14);
-    rect(upper + 15, 69 - lift, 64, 19, '#506980');
-    rect(upper + 8, 73 - lift, 10, 13, '#95b1b3');
-    rect(upper - 2, 76 - lift, 13, 9, '#e4b89b');
-  }
-  ctx.save();
-  ctx.translate(x, 82 - lift);
-  ctx.scale(2.15, 2.15);
-  cup(0, 0, '#916f98', t);
-  ctx.restore();
-  if (t > .57) {
-    rect(208, 105 - lift, 9, 5, '#e4b89b');
-    rect(237, 96 - lift, 13, 5, '#d3a184');
+  if (t > .43) {
+    const slide = walk(140, 181, (t - .43) / .27);
+    cup(slide, 104, '#916f98', t);
   }
 }
 
@@ -695,8 +675,8 @@ function pawCloseup(t) {
 
 function confirmCats(t) {
   setPlate('campus', '#24142f14');
-  student(49, 65, friend);
-  student(222, 60);
+  student(t < .46 ? 'friend-sit' : 'friend-greet', 72, 137, { height: 60 });
+  student(t < .56 ? 'lead-listen' : 'lead-crib', 244, 136, { height: t < .56 ? 68 : 56, facing: -1 });
   panel(115, 106, 43, 31, '#aa795d', '#70495a');
   const leftStep = t < .71 ? Math.round(Math.sin(t * 32) * 2) : 0;
   const rightStep = t > .10 && t < .78 ? Math.round(Math.sin(t * 39) * 2) : 0;
@@ -788,8 +768,8 @@ function newWin(t) {
 
 function clawLog(t) {
   setPlate('arcade', '#21182c59');
-  student(63, 56);
-  student(211, 55, owner);
+  student(t > .43 ? 'lead-read' : 'lead-sit', 88, 130, { height: 60 });
+  student(t < .54 ? 'owner-gesture' : 'owner-sit', 230, 130, { height: 62, facing: -1 });
   counter(108, '#594367');
   const x = walk(169, 106, t * 1.6);
   panel(x, 86, 110, 50, '#f4dfb6', '#947786');

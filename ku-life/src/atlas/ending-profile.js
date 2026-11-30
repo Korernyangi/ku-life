@@ -1,3 +1,4 @@
+import { paintTigerPortrait } from '../ui/major-tigers.js';
 import { RULES, STATS, cashText } from './config.js';
 
 function drawCard(canvas, portrait, ending, state, score, gpa) {
@@ -42,7 +43,7 @@ function drawCard(canvas, portrait, ending, state, score, gpa) {
   return rows;
 }
 
-export function showEndingProfile(root, state, gpa, ending, score, portrait) {
+export async function showEndingProfile(root, state, gpa, ending, score) {
   const dialog = document.createElement('dialog');
   dialog.className = 'atlas-dialog ending-profile';
   dialog.setAttribute('aria-labelledby', 'ending-profile-title');
@@ -56,13 +57,19 @@ export function showEndingProfile(root, state, gpa, ending, score, portrait) {
     </div>
     <p class="muted profile-status" role="status"></p>`;
 
-  const canvas = dialog.querySelector('canvas');
-  const rows = drawCard(canvas, portrait, ending, state, score, gpa);
-  canvas.setAttribute('aria-label', [ending.title, ending.major, `토탈 스코어 ${score.total} / ${score.max}`,
-    ...rows.map(([label, value]) => `${label} ${value}`)].filter(Boolean).join(' · '));
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   root.append(dialog);
   dialog.showModal();
+
+  const canvas = dialog.querySelector('canvas');
+  const portrait = document.createElement('canvas');
+  portrait.width = 144;
+  portrait.height = 168;
+  await paintTigerPortrait(portrait, state.majorId);
+  if (!dialog.open) return;
+  const rows = drawCard(canvas, portrait, ending, state, score, gpa);
+  canvas.setAttribute('aria-label', [ending.title, ending.major, `토탈 스코어 ${score.total} / ${score.max}`,
+    ...rows.map(([label, value]) => `${label} ${value}`)].filter(Boolean).join(' · '));
 
   const status = dialog.querySelector('.profile-status');
   const save = dialog.querySelector('.save-profile');
