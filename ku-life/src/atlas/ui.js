@@ -898,8 +898,8 @@ function render(focus = false) {
     const messages = [notice, storageNotice, previewNotice, branchNotice].filter(Boolean);
     root.innerHTML = `${gameHeader()}<main class="dashboard">${statPanel()}<div class="workspace">
       <p class="notice" role="status" ${messages.length ? '' : 'hidden'}>${messages.map(escape).join(' ')}</p>
-      ${challengeRun ? '<p class="challenge-status notice" role="status"></p>' : ''}
       ${body}
+      ${challengeRun ? '<p class="challenge-status notice" role="status"></p>' : ''}
     </div></main>`;
     paintProfile(root.querySelector('.student-photo'), game.state.id);
     paintSprites(root);
