@@ -9,7 +9,7 @@ export const EVENTS = [
     choices: [
       pick('새터에 가서 선배와 조를 이룬다', '조별 미션을 마치고 과방을 안내해 주겠다는 선배와 연락처를 나눴다.', { social: 3, hp: -2, mental: 1 }, { cash: -70_000, grant: ['orientation', 'senior'], schedule: { id: 'senior_notes', after: 1 } }),
       pick('교내 신입생 만남에만 들른다', '새터 대신 학과 건물에서 동기와 점심을 먹었다.', { social: 1, mental: 1 }),
-      pick('기숙사에서 새 학기를 준비한다', '짐을 정리하고 충분히 잤다. 수강편람을 한 번 훑어 봤다.', { hp: 2, intelligence: 1 }),
+      pick('기숙사에서 새 학기를 준비한다', '짐을 정리하고 수강편람을 훑었다. 새터에서 동기들과 인사할 기회는 놓쳤다.', { hp: 2, intelligence: 1, social: -1 }),
     ],
   },
   {
@@ -26,7 +26,7 @@ export const EVENTS = [
         ],
       }),
       pick('동기와 전공 스터디를 연다', '서로 헷갈리는 부분을 짚고 시험 범위를 정리했다.', { intelligence: 2, social: 1, hp: -2 }, { requires: { min: { hp: 3 } } }),
-      pick('핵심 한 단원만 보고 일찍 잔다', '빈칸은 남았지만 시험장까지 가는 발걸음이 가벼웠다.', { hp: 3, mental: 1 }),
+      pick('핵심 한 단원만 보고 일찍 잔다', '푹 잤지만 복습을 미룬 단원은 시험장에서 떠올리기 어려웠다.', { hp: 3, mental: 1, intelligence: -1 }),
     ],
   },
   {
@@ -36,7 +36,7 @@ export const EVENTS = [
     choices: [
       pick('친구의 자료 조사까지 도와준다', '마감은 지켰다. 친구가 다음에 도움이 필요하면 꼭 말해 달라고 했다.', { hp: -2, social: 2, intelligence: 1 }, { requires: { min: { hp: 4 } }, grant: ['friendHelp'], schedule: { id: 'friend_returns', after: 1 } }),
       pick('역할을 나누고 일정표를 공유한다', '분량은 줄었지만 일정은 지켰다.', { social: 1, intelligence: 1 }),
-      pick('발표 전에 잠깐 산책하고 합류한다', '한숨 돌리고 해야 할 일을 한 가지 맡았다.', { hp: 3, mental: 2 }),
+      pick('발표 전에 잠깐 산책하고 합류한다', '한숨 돌렸지만 늦게 합류해 팀원들이 역할을 대신 정해야 했다.', { hp: 3, mental: 2, social: -1 }),
     ],
   },
   {
@@ -80,7 +80,7 @@ export const EVENTS = [
     choices: [
       pick('선배에게 대체 수업을 추천받는다', '필수 학점을 채울 수 있는 다른 수업을 찾았다.', { social: 1, intelligence: 1 }, { requires: { flags: ['senior'] } }),
       pick('정정 기간에 맞춰 다시 접속한다', '한 자리를 확보했지만 여러 번 시간표를 바꿔야 했다.', { hp: -1, intelligence: 1 }, { requires: { min: { hp: 2 } } }),
-      pick('여유 있는 교양으로 시간표를 채운다', '학업 계획은 유연해졌고 공강도 한 칸 생겼다.', { hp: 2, mental: 1 }),
+      pick('여유 있는 교양으로 시간표를 채운다', '공강이 한 칸 생겼지만 전공 기초를 복습할 수업은 다음 학기로 밀렸다.', { hp: 2, mental: 1, intelligence: -1 }),
     ],
   },
   {
@@ -98,6 +98,7 @@ export const EVENTS = [
       pick('친구들과 마지막 곡까지 뛴다', '목은 쉬었지만 밤공기가 오래 기억에 남았다.', { hp: -4, social: 3, mental: 3 }, { cash: -50_000, requires: { min: { hp: 6 } }, grant: ['ipselenti'] }),
       pick('좋아하는 무대 한 팀만 보고 돌아간다', '보고 싶었던 공연만큼은 놓치지 않았다.', { hp: -1, social: 1, mental: 2 }, { cash: -20_000, requires: { min: { hp: 2 } }, grant: ['ipselenti'] }),
       pick('캠퍼스 밖에서 조용히 쉰다', '다음날 일정에 바로 들어갈 수 있도록 체력을 챙겼다.', { hp: 4, mental: 1 }),
+      pick('과제 마감까지 공연을 포기한다', '초안을 다듬었지만 친구들이 올린 공연 영상을 보니 아쉬웠다.', { intelligence: 2, mental: -2, social: -1 }),
     ],
   },
   {
@@ -122,8 +123,9 @@ export const EVENTS = [
     id: 'chamsari', title: '참살이길 뒤풀이', scene: 'parttime', kind: 'campus', terms: [2, 3, 4, 6],
     description: '팀플이 끝나자 참살이길에서 저녁을 먹자는 연락이 온다.',
     choices: [
-      pick('저녁 모임 끝까지 남는다', '길었던 회의 이야기가 웃긴 추억이 됐다.', { social: 3, mental: 1, hp: -2 }, { cash: -50_000, requires: { min: { hp: 4 } } }),
+      pick('저녁 모임 끝까지 남는다', '동기들과 이야기하는 사이 복습할 시간이 사라졌다.', { social: 3, intelligence: -1, hp: -2 }, { cash: -50_000, requires: { min: { hp: 4 } } }),
       pick('인사만 하고 산책하며 돌아간다', '지출을 아끼고 마음을 정리했다.', { mental: 2, hp: 2 }),
+      pick('성인이 된 동기들과 뒤풀이에서 술을 마신다', '다음 날 숙취로 머리가 아팠다. 오전 수업에 집중하지 못했고 기분도 가라앉았다.', { hp: -3, intelligence: -1, mental: -2 }, { cash: -35_000, requires: { min: { hp: 5 } } }),
     ],
   },
   {
@@ -140,7 +142,7 @@ export const EVENTS = [
     description: '애기능 동아리방에서 신입 회원을 맞이하고 있다. 꾸준히 참여할 시간도 생각해야 한다.',
     choices: [
       pick('동아리에 가입해 선배와 이야기한다', '동아리방 열쇠를 받았다. 선배가 학과 자료를 나눠 주기로 했다.', { social: 2, hp: -1 }, { requires: { min: { hp: 3 } }, grant: ['club', 'senior'], schedule: { id: 'senior_notes', after: 1 } }),
-      pick('체험 모임만 보고 집에 간다', '한 차례 둘러본 뒤 모임 연락처만 남겼다.', { hp: 2, mental: 1, social: 1 }),
+      pick('체험 모임만 보고 집에 간다', '체력은 아꼈지만 자기소개 전에 자리를 떠나 새 부원들과 인사할 기회를 놓쳤다.', { hp: 2, mental: 1, social: -1 }),
     ],
   },
   {
@@ -148,7 +150,7 @@ export const EVENTS = [
     description: '오늘 마지막 수업이 일찍 끝났다. 개운산 입구까지 걸어도 아직 해가 남아 있다.',
     choices: [
       pick('공기가 좋을 때 산책한다', '짧은 오르막을 걷고 돌아오자 잠이 잘 왔다.', { hp: 4, mental: 2 }),
-      pick('동기에게 같이 걷자고 연락한다', '수업에서 못 물어봤던 이야기를 나눴다.', { hp: 2, mental: 2, social: 1 }),
+      pick('동기에게 같이 걷자고 연락한다', '수업 이야기를 나누다 예정했던 복습을 놓쳤다.', { hp: 1, mental: 1, social: 2, intelligence: -1 }),
       pick('산책 대신 과제에 집중한다', '숨 돌릴 시간을 조금 써서 과제 초안을 마쳤다.', { intelligence: 2, hp: -1 }, { requires: { min: { hp: 2 } } }),
     ],
   },
@@ -491,6 +493,7 @@ export const EVENTS = [
       pick('약한 단원 하나를 끝까지 정리한다', '답을 외우기보다 풀이 과정을 손으로 정리했다.', { intelligence: 2, hp: -2 }, { requires: { min: { hp: 5 } } }),
       pick('팀원과 제출 파일을 서로 확인한다', '마지막에 빠진 페이지를 찾아 제출했다.', { intelligence: 1, social: 1 }),
       pick('자료를 제출하고 남은 저녁은 쉰다', '마감 알람을 끄자 비로소 학기가 끝난 느낌이 났다.', { hp: 2, mental: 2 }),
+      pick('답안을 밤늦게까지 다시 풀어 본다', '틀린 개념은 바로잡았지만 시험 생각이 오래 맴돌아 잠들기 어려웠다.', { intelligence: 3, hp: -2, mental: -3 }, { requires: { min: { hp: 5 } } }),
     ],
   },
   {
