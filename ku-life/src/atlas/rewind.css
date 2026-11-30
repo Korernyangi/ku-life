@@ -34,6 +34,7 @@
 .rewind-choices li span { display: block; color: var(--muted); font-size: .875rem; }
 .rewind-access { margin-block-start: 18px; padding: 12px; background: #f3e5d2; border-left: 3px solid var(--crimson); }
 .rewind-access p { margin-block-start: 4px; }
+.rewind-unavailable { margin-block: -8px 18px; color: var(--muted); }
 .rewind-checkout { max-width: 520px; margin-block-start: clamp(24px, 9vw, 96px); padding: 24px; }
 .rewind-checkout .muted { margin-block-start: 10px; }
 .rewind-comparison { margin-block: 24px; padding: clamp(12px, 3vw, 20px); border: 1px solid var(--line); background: #f9eedb; }

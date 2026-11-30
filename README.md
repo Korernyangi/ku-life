@@ -26,7 +26,7 @@ https://ku-life-dqkk.vercel.app/
 
 무료 분기 사용과 분기 ID 발급은 한 번에 저장하고, 같은 계정의 동일한 `requestId`에는 처음 발급한 분기 ID를 반환합니다. 그로블의 결제 완료 후 이동 주소는 KU-LIFE의 `/?rewind=return`으로 설정합니다. 게임은 동일한 브라우저 탭에서 선택한 학기를 복원한 다음 이용권을 다시 조회합니다.
 
-`VITE_REWIND_PREVIEW=1`로 빌드한 뒤 `?rewind=preview`를 열면 모의 응답으로 확인할 수 있습니다. 실제 이용권 API를 연결한 배포에서는 `VITE_REWIND_ENABLED=1`로 빌드합니다. 일반 모드의 학기 시작 저장은 해당 기능을 켜고 플레이한 계정에 기록됩니다.
+`VITE_REWIND_PREVIEW=1`로 빌드한 뒤 `?rewind=preview`를 열면 모의 응답으로 확인할 수 있습니다. 실제 이용권 API를 연결한 배포에서는 `VITE_REWIND_ENABLED=1`로 빌드합니다. 로그인한 일반 회차는 학기 시작 상태를 기록합니다. 엔딩 결과에서 되돌리기를 사용할 수 없는 회차에는 그 이유를 표시합니다.
 
 #### 실제 결제 연결 순서
 

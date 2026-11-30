@@ -7,6 +7,7 @@ export function recordSemesterStart(state) {
     || history.at(-1)?.semester >= semester) return;
   const checkpoint = structuredClone({ ...rest, semester, phase, termEvents });
   state.rewindCheckpoints = { ...rewindCheckpoints, [semester]: { state: checkpoint, historyLength: history.length } };
+  return true;
 }
 
 export function availableRewindSemesters(state) {

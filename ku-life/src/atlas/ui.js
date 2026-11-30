@@ -107,7 +107,7 @@ function persist() {
     return;
   }
   if (inPreview || !accountId || challengeRun) return;
-  if (rewindEnabled && !game.event?.ending) recordSemesterStart(game.state);
+  if (!game.event?.ending) recordSemesterStart(game.state);
   saved = game.state;
   try {
     localStorage.setItem(accountStorageKey('game'), JSON.stringify(saved));
@@ -815,8 +815,12 @@ function showEnding() {
   const score = endingScore(game.state, game.gpa, main.id);
   const missedGraduation = !main.legacy && !ending.route && main.id === 'ordinary';
   if (!rewindPlaying) unlockEnding(main.id, majorId, main.employer?.id);
-  const canRewind = rewindPreview || (rewindEnabled && !inPreview && !challengeRun && Boolean(accountId));
-  const sourceCanRewind = canRewind && availableRewindSemesters(rewindSource()).length > 0;
+  const showRewind = rewindPreview || (!inPreview && !challengeRun);
+  const rewindUnavailable = !rewindEnabled ? '이 배포에서는 치팅모드가 아직 꺼져 있어요.'
+    : !rewindPreview && !accountId ? '치팅모드는 로그인해서 저장한 일반 회차에서 이용할 수 있어요.'
+    : availableRewindSemesters(rewindSource()).length === 0 ? '이 회차에는 돌아갈 학기 시작 기록이 없어요. 로그인해서 새 회차를 시작하면 첫 학기부터 기록돼요.'
+    : '';
+  const sourceCanRewind = showRewind && !rewindUnavailable;
   const hasBranch = sourceCanRewind && hasRewindBranch();
   let comparison = '';
   if (rewindPlaying) {
@@ -852,11 +856,13 @@ function showEnding() {
         ${endingFilms.has(main.id) ? '<button class="secondary" data-action="ending-film">영상 다시 보기</button>' : ''}
         <button class="secondary" data-action="archive">엔딩 도감</button>
         ${sourceCanRewind && (!hasBranch || rewindSession.state.phase === 'ended') ? '<button class="secondary" data-action="rewind-open">다른 선택 해보기</button>' : ''}
+        ${showRewind && rewindUnavailable ? '<button class="secondary" disabled aria-describedby="rewind-unavailable">다른 선택 해보기</button>' : ''}
         ${!rewindPlaying && hasBranch ? `<button class="secondary" data-action="rewind-resume">치팅모드 ${rewindSession.state.phase === 'ended' ? '결과 보기' : '이어하기'}</button>` : ''}
         ${rewindPlaying ? '<button class="secondary" data-action="rewind-original">원래 엔딩으로</button>' : ''}
         ${rewindPreview && !rewindPlaying ? '<button class="secondary" data-action="rewind-reset">미리보기 초기화</button>' : ''}
         <button class="secondary" data-action="title">시작 화면</button>
       </div>
+      ${showRewind && rewindUnavailable ? `<p id="rewind-unavailable" class="rewind-unavailable">${rewindUnavailable}</p>` : ''}
       ${challengeRun ? `<section class="challenge-result" aria-label="도전모드 결과">
         <p>${challengeRun.published ? '순위표에 공개된 기록입니다.' : '기록을 공개하면 닉네임, 학과, 점수가 순위표에 표시됩니다.'}</p>
         <div class="actions">
@@ -1159,7 +1165,7 @@ root.addEventListener('click', event => {
       rewindPlaying = false;
       game = new AtlasGame(saved);
       screen = 'game';
-      if (rewindEnabled && !game.event?.ending && game.state.phase === 'event') persist();
+      if (!game.event?.ending && recordSemesterStart(game.state)) persist();
       render(true);
       break;
     case 'rewind-open':
