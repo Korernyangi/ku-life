@@ -19,6 +19,10 @@ export function createRewindAccess(getToken, mockStorage = null) {
       ...(body && { body: JSON.stringify(body) }),
     });
     if (!response.ok && response.status !== acceptedError) {
+      if (path === 'checkout' && response.status === 503) {
+        const { error } = await response.json().catch(() => ({}));
+        if (error === 'CHECKOUT_UNAVAILABLE') throw new Error('그로블 결제를 준비 중이에요.');
+      }
       throw new Error('치팅모드 서버에 연결하지 못했어요. 다시 시도해 주세요.');
     }
     return response.json();

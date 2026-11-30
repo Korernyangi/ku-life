@@ -54,7 +54,6 @@ const endingVariants = new Map(endingEntries.map(([id]) => [id, new Map()]));
 const rewindPage = new URLSearchParams(location.search).get('rewind');
 const rewindPreview = import.meta.env.VITE_REWIND_PREVIEW === '1'
   && ['preview', 'preview-checkout', 'preview-return'].includes(rewindPage);
-const rewindEnabled = import.meta.env.VITE_REWIND_ENABLED === '1' || rewindPreview;
 const rewindClient = createRewindAccess(playerAccessToken, rewindPreview ? sessionStorage : null);
 const previewId = import.meta.env.VITE_ENDING_PREVIEW === '1'
   ? new URLSearchParams(window.location.search).get('ending-preview') : null;
@@ -137,7 +136,7 @@ function rewindSource() {
 }
 
 function loadRewindBranch() {
-  rewindSession = rewindEnabled && (rewindPreview || accountId)
+  rewindSession = rewindPreview || accountId
     ? readRewindStorage(rewindPreview ? sessionStorage : localStorage, rewindStorageKey('branch')) : null;
 }
 
@@ -816,8 +815,7 @@ function showEnding() {
   const missedGraduation = !main.legacy && !ending.route && main.id === 'ordinary';
   if (!rewindPlaying) unlockEnding(main.id, majorId, main.employer?.id);
   const showRewind = rewindPreview || (!inPreview && !challengeRun);
-  const rewindUnavailable = !rewindEnabled ? '이 배포에서는 치팅모드가 아직 꺼져 있어요.'
-    : !rewindPreview && !accountId ? '치팅모드는 로그인해서 저장한 일반 회차에서 이용할 수 있어요.'
+  const rewindUnavailable = !rewindPreview && !accountId ? '치팅모드는 로그인해서 저장한 일반 회차에서 이용할 수 있어요.'
     : availableRewindSemesters(rewindSource()).length === 0 ? '이 회차에는 돌아갈 학기 시작 기록이 없어요. 로그인해서 새 회차를 시작하면 첫 학기부터 기록돼요.'
     : '';
   const sourceCanRewind = showRewind && !rewindUnavailable;
@@ -1311,7 +1309,7 @@ watchPlayer(() => {
     for (const variants of endingVariants.values()) variants.clear();
     loadSave();
     loadRewindBranch();
-    if (rewindEnabled && new URLSearchParams(location.search).get('rewind') === 'return' && readRewindDraft()) {
+    if (new URLSearchParams(location.search).get('rewind') === 'return' && readRewindDraft()) {
       clearRewindQuery();
       game = new AtlasGame(saved);
       openRewindPicker(true);
