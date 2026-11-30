@@ -18,7 +18,7 @@ import cafeRestFilm from '../assets/ending-films/cafe-rest.mp4?url';
 import newspaperFilm from '../assets/ending-films/newspaper.mp4?url';
 import clawFilm from '../assets/ending-films/claw.mp4?url';
 import { itemSprite, paintSprites, paintTrophy, statSprite } from './sprites.js';
-import { animateRoulette, arcadeMenu, arcadeScreen, mountClaw, playClaw } from './arcade-ui.js';
+import { animateArcade, arcadeMenu, arcadeScreen, mountClaw } from './arcade-ui.js';
 import { currentPlayer, openAccount, openAccountCallback, openLandingAccount, playerAccessToken, watchPlayer } from './auth.js';
 import { availableRewindSemesters, firstChangedChoice, recordSemesterStart, rewindStateAt } from './rewind.js';
 import { createRewindAccess, readRewindStorage } from './rewind-access.js';
@@ -503,7 +503,7 @@ function showTerm() {
       ${gradeFactors.length ? `<p class="muted grade-factors">${gradeFactors.join(' · ')}</p>` : ''}
       ${adjustment ? `<p class="muted">학기 종료 스탯 조정</p><ul class="changes">${adjustment}</ul>` : ''}
       ${effects ? `<ul class="changes">${effects}</ul>` : ''}
-      <div class="term-actions actions"><button class="primary" data-action="next-term">${semester !== termCount ? '다음 학기' : game.gpa < RULES.graduationGpa ? '최종 결과 보기' : '졸업 후 진로 선택'}</button>${challengeRun ? '<span class="muted">도전모드에서는 미니게임을 이용할 수 없어요.</span>' : `<button class="secondary" data-action="arcade-menu" ${game.arcadePlayed ? 'disabled' : ''}>${game.arcadePlayed ? '미니게임 완료' : '미니게임'}</button>`}</div>
+      <div class="term-actions actions"><button class="primary" data-action="next-term">${semester !== termCount ? '다음 학기' : game.gpa < RULES.graduationGpa ? '최종 결과 보기' : '졸업 후 진로 선택'}</button><button class="secondary" data-action="arcade-menu" ${game.arcadePlayed ? 'disabled' : ''}>${game.arcadePlayed ? '미니게임 완료' : '미니게임'}</button></div>
       <section class="shop" aria-labelledby="shop-title">
         <h2 id="shop-title">학기 말 상점</h2>
         <ul class="items">${stock}</ul>
@@ -965,10 +965,13 @@ async function updateChallenge(request) {
     return;
   }
   const owner = accountId;
+  const action = request?.action;
+  const panel = ['roulette-spin', 'claw-aim'].includes(action) ? root.querySelector('[data-arcade]') : null;
+  const wasChoosingArcade = action === 'arcade-close' && !game.state.minigame?.result;
   challengeBusy = true;
-  if (!request || request.action === 'start') {
+  if (!request || action === 'start') {
     challengeStatus('도전을 준비하는 중…');
-  } else if (request.action === 'choose') {
+  } else if (action === 'choose') {
     challengeStatus('선택의 결과를 확인하는 중…');
   } else {
     challengeStatus('진행 상황을 반영하는 중…');
@@ -983,13 +986,19 @@ async function updateChallenge(request) {
       if (!started.run) throw new Error('도전을 시작하지 못했습니다.');
       result.run = started.run;
     }
-    const endingJustReached = request?.action === 'choose' && !result.stale && game?.state.phase !== 'ended';
+    const endingJustReached = action === 'choose' && !result.stale && game?.state.phase !== 'ended';
     challengeRun = result.run;
     game = new AtlasGame(challengeRun.state);
-    if (screen !== 'inventory' || request?.action !== 'use') screen = 'game';
+    if (screen !== 'inventory' || action !== 'use') screen = 'game';
+    if (wasChoosingArcade && !result.stale && game.state.phase === 'term' && !game.arcadePlayed) screen = 'arcade';
     notice = result.stale ? '다른 탭의 최신 도전 기록을 불러왔어요.' : '';
     if (endingJustReached && openNewEndingFilm()) return;
+    if (!result.stale && panel?.isConnected && game.state.minigame?.result) {
+      await showArcadeResult(panel);
+      return;
+    }
     render(true);
+    if (action === 'claw-aim' && !result.stale) root.querySelector('[data-action="claw-aim"]')?.focus();
   } catch (error) {
     if (owner === accountId) challengeStatus(error.message);
   } finally {
@@ -1044,31 +1053,10 @@ function startNewGame(majorId) {
   present();
 }
 
-async function runClaw(panel, button) {
-  const activeGame = game;
-  persist();
-  for (const control of root.querySelectorAll('.game-header button, [data-action="arcade-close"]')) {
-    control.disabled = true;
-  }
-  let held = false;
-  try {
-    held = await playClaw(panel, game.state.minigame, button);
-  } catch {
-    // An interrupted attempt keeps its fee and settles without a prize.
-  } finally {
-    if (game === activeGame) {
-      game.finishClaw(held);
-      persist();
-      render();
-      root.querySelector('.arcade-status')?.focus();
-    }
-  }
-}
-
 async function showArcadeResult(panel) {
   persist();
   try {
-    await animateRoulette(panel, game.state.minigame);
+    await animateArcade(panel, game.state.minigame);
   } catch {
     // The saved outcome is still available if animation is interrupted.
   } finally {
@@ -1257,22 +1245,35 @@ root.addEventListener('click', event => {
       render(true);
       break;
     case 'arcade-start':
-      actionResult(game.beginArcade(value));
+      if (challengeRun) challengeMove(action, { value });
+      else actionResult(game.beginArcade(value));
       break;
     case 'arcade-close': {
       const session = game.state.minigame;
+      if (challengeRun && session) {
+        challengeMove(action);
+        break;
+      }
       screen = session && !session.result ? 'arcade' : 'game';
       if (session) actionResult(game.closeArcade());
       else render(true);
       break;
     }
     case 'roulette-spin':
-      if (game.spinRoulette()) void showArcadeResult(button.closest('[data-arcade]'));
+      if (challengeRun) challengeMove(action);
+      else if (game.spinRoulette()) void showArcadeResult(button.closest('[data-arcade]'));
       break;
     case 'claw-aim': {
       const panel = button.closest('[data-arcade]');
       const position = Number(panel.querySelector('.claw-board').dataset.position);
-      if (game.aimClaw(position)) void runClaw(panel, button);
+      if (challengeRun) challengeMove(action, { value: position });
+      else if (game.aimClaw(position)) {
+        if (game.state.minigame.result) void showArcadeResult(panel);
+        else {
+          present();
+          root.querySelector('[data-action="claw-aim"]')?.focus();
+        }
+      }
       break;
     }
     case 'exit-minigame':

@@ -3,7 +3,7 @@ import { CAREER_ROUTES, careerOptions, normalizeEnding, resolveEnding } from './
 import { employmentForEnding } from './employment.js';
 import { findMajor } from './majors.js';
 import { EVENTS } from './events.js';
-import { CLAW_ATTEMPT_FEE, ROULETTE, clawBoard, clawPrize, rouletteCash } from './arcade.js';
+import { CLAW_ATTEMPT_FEE, ROULETTE, clawBoard, clawDropX, clawPrize, rouletteCash } from './arcade.js';
 
 const eventById = Object.fromEntries(EVENTS.map(event => [event.id, event]));
 const recoveryEvents = EVENTS.filter(event => event.kind === 'crisis');
@@ -42,10 +42,13 @@ export class AtlasGame {
     this.state.clawWins ??= Number(Boolean(session?.kind === 'claw' && session.result?.item));
     this.state.ending = normalizeEnding(this.state.ending);
     if (session?.kind === 'claw' && !session.result) {
-      if (session.drop) this.finishClaw(false);
-      else {
+      if (session.drop) {
+        // Interrupted attempts from the previous claw game already paid the fee.
+        session.result = { item: null, fee: CLAW_ATTEMPT_FEE, dropped: Boolean(session.drop.item) };
+        delete session.drop;
+      } else {
+        if (session.prizes?.some(prize => prize.y == null)) delete session.x;
         session.prizes = this.arcadePrizes();
-        delete session.x;
       }
     }
     if (!saved) {
@@ -475,24 +478,20 @@ export class AtlasGame {
     const s = this.state;
     const session = s.minigame;
     if (s.phase !== 'term' || session?.kind !== 'claw' || this.arcadePlayed || !Number.isFinite(position) || position < 0 || position > 100) return false;
+    if (s.cash < CLAW_ATTEMPT_FEE) return false;
+    if (session.x == null) {
+      session.x = position;
+      return true;
+    }
+    const x = clawDropX(session.x, position);
+    const item = clawPrize(session.prizes, x, position);
     if (!this.changeCash(-CLAW_ATTEMPT_FEE)) return false;
-    session.x = position;
-    session.drop = { item: clawPrize(session.prizes, position) };
-    s.arcadeTerm = s.semester;
-    return true;
-  }
-
-  finishClaw(held) {
-    const s = this.state;
-    const session = s.minigame;
-    if (s.phase !== 'term' || session?.kind !== 'claw' || !session.drop || session.result) return false;
-    const item = held ? session.drop.item : null;
     if (item) {
       this.updateInventory(item, 1);
       s.clawWins++;
     }
-    session.result = { item, fee: CLAW_ATTEMPT_FEE, dropped: !held && Boolean(session.drop.item) };
-    delete session.drop;
+    session.result = { item, x, y: position, fee: CLAW_ATTEMPT_FEE };
+    s.arcadeTerm = s.semester;
     return true;
   }
 

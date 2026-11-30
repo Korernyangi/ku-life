@@ -8,6 +8,7 @@ import { EVENTS } from './events.js';
 import { AtlasGame } from './game.js';
 import { cafeFilmPlan } from './cafe-film.js';
 import { createEndingPreview } from './ending-preview.js';
+import { clawDropX } from './arcade.js';
 import { availableRewindSemesters, firstChangedChoice, recordSemesterStart, rewindStateAt } from './rewind.js';
 import { createRewindAccess } from './rewind-access.js';
 import { createRewindPreview } from './rewind-preview.js';
@@ -20,6 +21,10 @@ function fixture(eventId, overrides = {}, random = () => .25) {
 
 function play(game, index) {
   assert.equal(game.choose(index, game.eventToken), true);
+}
+
+function centeredClawX({ x, y }) {
+  return x - (clawDropX(50, y) - 50);
 }
 
 test('rewinding restores the term start and keeps the completed original unchanged', () => {
@@ -293,7 +298,7 @@ test('roulette settles the selected slot against the starting balance once per t
   assert.equal(restored.arcadePlayed, false);
 });
 
-test('the claw charges on drop and awards the item only after a successful lift', () => {
+test('the claw preserves the horizontal lock on reload and charges once when dropped', () => {
   const game = fixture('walk', { phase: 'term', inventory: { laptop: 1 }, cash: 100_000 });
   assert.equal(game.beginArcade('claw'), true);
   assert.equal(game.state.minigame.prizes.some(prize => ['laptop', 'charm'].includes(prize.id)), false);
@@ -301,18 +306,18 @@ test('the claw charges on drop and awards the item only after a successful lift'
   assert.equal(game.state.cash, 100_000);
   assert.equal(game.beginArcade('claw'), true);
   const notes = game.state.minigame.prizes.find(prize => prize.id === 'notes');
-  assert.equal(game.aimClaw(notes.x), true);
-  assert.equal(game.state.cash, 50_000);
+  const x = centeredClawX(notes);
+  assert.equal(game.aimClaw(x), true);
+  assert.equal(game.state.cash, 100_000);
   assert.equal(game.state.inventory.notes, undefined);
-  assert.equal(game.arcadePlayed, true);
-  assert.equal(game.aimClaw(notes.x), false);
+  assert.equal(game.arcadePlayed, false);
   const restored = new AtlasGame(JSON.parse(JSON.stringify(game.state)));
-  assert.equal(restored.state.minigame.result.item, null);
+  assert.equal(restored.state.minigame.x, x);
+  assert.equal(restored.aimClaw(notes.y), true);
   assert.equal(restored.state.cash, 50_000);
-  assert.equal(restored.finishClaw(true), false);
-  assert.equal(game.finishClaw(true), true);
-  assert.equal(game.state.inventory.notes, 1);
-  assert.equal(game.finishClaw(true), false);
+  assert.equal(restored.state.inventory.notes, 1);
+  assert.equal(restored.arcadePlayed, true);
+  assert.equal(restored.aimClaw(notes.y), false);
 });
 
 test('the claw charges a fixed fee and requires enough cash to play', () => {
@@ -324,19 +329,19 @@ test('the claw charges a fixed fee and requires enough cash to play', () => {
     const game = fixture('walk', { phase: 'term', cash });
     assert.equal(game.beginArcade('claw'), true);
     assert.equal(game.aimClaw(0), true);
-    assert.equal(game.finishClaw(false), true);
+    assert.equal(game.aimClaw(0), true);
     assert.equal(game.state.minigame.result.fee, 50_000);
     assert.equal(game.state.minigame.result.item, null);
     assert.equal(game.state.cash, cash - 50_000);
   }
 });
 
-test('claw prizes require tighter aim at higher prices and older aiming saves can retry for free', () => {
+test('claw prizes require tighter aim at higher prices and one-axis saves resume safely', () => {
   const game = fixture('walk', { phase: 'term', semester: 3 });
   assert.equal(game.beginArcade('claw'), true);
   const saved = structuredClone(game.state);
   saved.minigame.x = 34;
-  saved.minigame.prizes = [{ id: 'notes', x: 21, y: 60, radius: 14 }];
+  saved.minigame.prizes = [{ id: 'notes', x: 15, radius: 8 }];
 
   const hit = new AtlasGame(saved);
   assert.equal(hit.state.minigame.x, undefined);
@@ -346,14 +351,22 @@ test('claw prizes require tighter aim at higher prices and older aiming saves ca
   }
   const cheap = sorted[0];
   const expensive = sorted.at(-1);
-  hit.aimClaw(cheap.x + 7);
-  hit.finishClaw(true);
+  hit.aimClaw(centeredClawX(cheap) + 7);
+  hit.aimClaw(cheap.y);
   assert.equal(hit.state.minigame.result.item, cheap.id);
 
   const miss = new AtlasGame(saved);
-  miss.aimClaw(expensive.x + 7);
-  miss.finishClaw(true);
+  miss.aimClaw(centeredClawX(expensive) + 7);
+  miss.aimClaw(expensive.y);
   assert.equal(miss.state.minigame.result.item, null);
+
+  saved.cash -= 50_000;
+  saved.arcadeTerm = saved.semester;
+  saved.minigame.drop = { item: 'notes' };
+  const interrupted = new AtlasGame(saved);
+  assert.deepEqual(interrupted.state.minigame.result, { item: null, fee: 50_000, dropped: true });
+  assert.equal(interrupted.state.cash, saved.cash);
+  assert.equal(interrupted.aimClaw(60), false);
 });
 
 test('event content always offers a fallback and references registered items, flags and events', () => {
@@ -612,11 +625,11 @@ test('work, newspaper, and arcade achievements each lead to one ending choice', 
   let arcade = fixture('walk', { phase: 'term', semester: 3, clawWins: 2 });
   assert.equal(arcade.beginArcade('claw'), true);
   const prize = arcade.state.minigame.prizes[0];
-  assert.equal(arcade.aimClaw(prize.x), true);
-  assert.equal(arcade.finishClaw(true), true);
+  assert.equal(arcade.aimClaw(centeredClawX(prize)), true);
+  assert.equal(arcade.aimClaw(prize.y), true);
   assert.equal(arcade.state.clawWins, 3);
   arcade = new AtlasGame(JSON.parse(JSON.stringify(arcade.state)));
-  assert.equal(arcade.finishClaw(true), false);
+  assert.equal(arcade.aimClaw(prize.y), false);
   assert.equal(arcade.closeArcade(), true);
   assert.equal(arcade.event.id, 'claw_handoff');
 
@@ -740,6 +753,51 @@ test('ranked challenge starts below ordinary conditions and only accepts eligibl
     assert.equal(applyChallengeAction(game, { action: 'choose', token: game.eventToken, value: 2 }), true);
     assert.equal(applyChallengeAction(game, { action: 'choose', token: game.eventToken, value: 2 }), false);
   }
+});
+
+test('ranked minigames settle on the server and share one attempt per semester', async () => {
+  const { applyChallengeAction } = await import('./challenge.js');
+  const term = fixture('walk', { phase: 'term', cash: 500_000, grades: [3] }).state;
+  let state = term;
+  function move(action, value, extra = {}) {
+    const game = new AtlasGame(JSON.parse(JSON.stringify(state)), () => .15);
+    const accepted = applyChallengeAction(game, { action, value, ...extra });
+    state = game.state;
+    return accepted;
+  }
+
+  assert.equal(move('arcade-start', 'wheel'), false);
+  assert.equal(move('arcade-start', 'roulette'), true);
+  assert.equal(move('next-term'), false);
+  assert.equal(move('claw-aim', 21), false);
+  assert.equal(move('arcade-close'), true);
+  assert.equal(state.cash, 500_000);
+
+  assert.equal(move('arcade-start', 'claw'), true);
+  assert.equal(move('claw-aim', '21'), false);
+  assert.equal(move('claw-aim', 101), false);
+  const prize = state.minigame.prizes[0];
+  assert.equal(move('claw-aim', centeredClawX(prize)), true);
+  assert.equal(state.cash, 500_000);
+  assert.equal(move('claw-finish', true), false);
+  assert.equal(move('claw-aim', prize.y, { item: 'laptop', fee: 0 }), true);
+  assert.equal(state.minigame.result.item, prize.id);
+  assert.deepEqual(state.inventory, { [prize.id]: 1 });
+  assert.equal(state.cash, 450_000);
+  assert.equal(move('claw-aim', prize.y), false);
+  assert.equal(move('arcade-close'), true);
+  assert.equal(move('arcade-start', 'roulette'), false);
+
+  state = term;
+  assert.equal(move('arcade-start', 'roulette'), true);
+  assert.equal(move('roulette-spin', 0, { cash: 100_000 }), true);
+  assert.deepEqual(state.minigame.result, { index: 1, percent: -8, cash: -40_000 });
+  assert.equal(state.cash, 460_000);
+  assert.equal(move('roulette-spin'), false);
+  assert.equal(move('arcade-close'), true);
+  assert.equal(move('arcade-start', 'claw'), false);
+  assert.equal(move('next-term'), true);
+  assert.equal(state.semester, 2);
 });
 
 test('server-style challenge actions can reach a real scored ending after restoring each saved state', async () => {

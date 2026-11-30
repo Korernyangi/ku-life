@@ -22,6 +22,10 @@ export function applyChallengeAction(game, { action, value, token, route, quanti
     case 'career': return typeof route === 'string' && typeof value === 'string' && game.chooseCareer(route, value);
     case 'buy': return typeof value === 'string' && Object.hasOwn(ITEMS, value) && game.buy(value, quantity);
     case 'use': return typeof value === 'string' && Object.hasOwn(ITEMS, value) && game.use(value);
+    case 'arcade-start': return game.beginArcade(value);
+    case 'arcade-close': return game.closeArcade();
+    case 'roulette-spin': return game.spinRoulette();
+    case 'claw-aim': return game.aimClaw(value);
     default: return false;
   }
 }
