@@ -1,3 +1,5 @@
+import { inject } from '@vercel/analytics';
+
 import { drawPixelBackground } from '../ui/pixel-backgrounds.js';
 import { paintTigerPortrait, tigerCostume } from '../ui/major-tigers.js';
 import { drawFestivalPhoto } from '../ui/ending-clues.js';
@@ -26,6 +28,9 @@ import { rewindCheckoutPreview, rewindComparisonMarkup, rewindPicker } from './r
 import { createRewindPreview } from './rewind-preview.js';
 import './atlas.css';
 import './arcade.css';
+
+// Initialize Vercel Web Analytics
+inject();
 
 const root = document.querySelector('#atlas');
 const storageKey = 'ku-life:atlas:v1';
