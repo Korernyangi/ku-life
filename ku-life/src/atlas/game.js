@@ -336,12 +336,21 @@ export class AtlasGame {
     const roll = (this.random() - .5) * grading.variation;
     const gpa = roundGpa(grading.base + aptitude + roll + s.boosts.currentGpa - conditionPenalty);
     s.grades.push(gpa);
+    const adjustment = {};
+    if (s.semester < termCount) {
+      for (const stat of ['intelligence', 'social', 'mental']) {
+        const excess = Math.max(0, s.stats[stat] - RULES.termStatTarget);
+        const loss = Math.floor(excess * RULES.termStatAdjustment);
+        if (loss) adjustment[stat] = -loss;
+      }
+      this.changeStats(adjustment);
+    }
     const oldStats = { ...s.stats };
     for (const [id, count] of Object.entries(s.inventory)) {
       if (count && ITEMS[id].termStats) this.changeStats(ITEMS[id].termStats);
     }
     this.updateStreak(false);
-    s.gradeNotes = { stats: changesOf(oldStats, s.stats), intelligence, bonus: s.boosts.currentGpa, penalty: conditionPenalty };
+    s.gradeNotes = { stats: changesOf(oldStats, s.stats), adjustment, intelligence, bonus: s.boosts.currentGpa, penalty: conditionPenalty };
     s.phase = 'term';
     s.eventId = null;
     return true;

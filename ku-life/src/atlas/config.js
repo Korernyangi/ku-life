@@ -13,6 +13,8 @@ export const RULES = {
   startingStats: { hp: 16, intelligence: 6, social: 6, mental: 16 },
   statMin: 0,
   statMax: 20,
+  termStatTarget: 12,
+  termStatAdjustment: .875,
   startingCash: 1_000_000,
   termEvents: TERM_CALENDAR.map(calendar => calendar.length),
   lowHealth: 5,

@@ -87,13 +87,13 @@ test('four integer stats, cash separate, locked choices and stale tokens are enf
   assert.equal(game.choose(0, stale), false);
   assert.equal(game.state.history.length, 0);
   play(game, 3);
-  assert.deepEqual(game.state.receipt.stats, { hp: 4, social: -1, mental: 2 });
+  assert.deepEqual(game.state.receipt.stats, { hp: 4, intelligence: -1, social: -1, mental: 2 });
   assert.equal(game.choose(3, stale), false);
   assert.equal(game.state.history.length, 1);
   game.nextEvent();
   assert.equal(game.choose(0, stale), false);
   game.changeStats({ hp: 99, mental: -38, social: .8 });
-  assert.deepEqual(game.state.stats, { hp: 20, intelligence: 6, social: 6, mental: 0 });
+  assert.deepEqual(game.state.stats, { hp: 20, intelligence: 5, social: 6, mental: 0 });
   assert.equal(game.state.phase, 'event');
 });
 
@@ -200,6 +200,19 @@ test('shop purchases, future-only stock, passives and consumables use their defi
   const passive = fixture('walk', { inventory: { console: 1, equipment: 1 }, stats: { hp: 7, mental: 10 } });
   passive.finishTerm();
   assert.deepEqual(passive.state.gradeNotes.stats, { hp: 1, mental: 1 });
+});
+
+test('semester adjustment reduces high non-health stats and preserves final semester stats', () => {
+  const stats = { hp: 18, intelligence: 20, social: 10, mental: 16 };
+  const regular = fixture('finals', { semester: 7, stats });
+  assert.ok(regular.finishTerm());
+  assert.deepEqual(regular.state.stats, { hp: 18, intelligence: 13, social: 10, mental: 13 });
+  assert.deepEqual(regular.state.gradeNotes.adjustment, { intelligence: -7, mental: -3 });
+  assert.equal(regular.state.gradeNotes.intelligence, 20);
+
+  const final = fixture('finals', { semester: 8, stats });
+  assert.ok(final.finishTerm());
+  assert.deepEqual(final.state.stats, stats);
 });
 
 test('minigames receive a current balance and cannot double-settle or create debt', () => {
@@ -471,6 +484,7 @@ test('all basic endings remain reachable and award the corresponding score', () 
 test('choosing the relationship milestones in consecutive semesters can end a fresh game early', () => {
   const game = new AtlasGame(null, () => .99, 'computer-science');
   const milestones = ['dating', 'couple_dates', 'couple_future'];
+  const routeEvents = [...milestones, 'midterm', 'finals', 'night_review'];
   for (let step = 0; step < 180 && !['ended', 'career'].includes(game.state.phase); step++) {
     if (game.state.phase === 'term') {
       assert.equal(game.nextTerm(), true);
@@ -479,7 +493,7 @@ test('choosing the relationship milestones in consecutive semesters can end a fr
     } else {
       const choices = game.event.choices.map((choice, index) => ({ choice, index }))
         .filter(({ choice }) => !game.choiceReasons(choice).length);
-      const preferred = milestones.includes(game.event.id) ? choices.find(({ index }) => index === 0) : null;
+      const preferred = routeEvents.includes(game.event.id) ? choices.find(({ index }) => index === 0) : null;
       choices.sort((a, b) => (b.choice.stats.hp ?? 0) - (a.choice.stats.hp ?? 0));
       play(game, (preferred ?? choices[0]).index);
     }

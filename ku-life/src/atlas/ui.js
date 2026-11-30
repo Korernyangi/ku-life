@@ -485,6 +485,7 @@ function showTerm() {
       </div></li>`;
   }).join('');
   const effects = changeChips(gradeNotes.stats);
+  const adjustment = changeChips(gradeNotes.adjustment ?? {});
   const gradeFactors = [
     gradeNotes.intelligence != null && `학기 말 지능 ${gradeNotes.intelligence} / ${RULES.statMax}`,
     gradeNotes.bonus > 0 && `아이템 가산 +${gradeNotes.bonus.toFixed(2)}`,
@@ -500,6 +501,7 @@ function showTerm() {
       </dl>
       <p class="muted">지능이 높을수록 높은 평점이 나올 확률이 커집니다.</p>
       ${gradeFactors.length ? `<p class="muted grade-factors">${gradeFactors.join(' · ')}</p>` : ''}
+      ${adjustment ? `<p class="muted">학기 종료 스탯 조정</p><ul class="changes">${adjustment}</ul>` : ''}
       ${effects ? `<ul class="changes">${effects}</ul>` : ''}
       <div class="term-actions actions"><button class="primary" data-action="next-term">${semester !== termCount ? '다음 학기' : game.gpa < RULES.graduationGpa ? '최종 결과 보기' : '졸업 후 진로 선택'}</button>${challengeRun ? '<span class="muted">도전모드에서는 미니게임을 이용할 수 없어요.</span>' : `<button class="secondary" data-action="arcade-menu" ${game.arcadePlayed ? 'disabled' : ''}>${game.arcadePlayed ? '미니게임 완료' : '미니게임'}</button>`}</div>
       <section class="shop" aria-labelledby="shop-title">
