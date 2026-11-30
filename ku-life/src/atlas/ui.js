@@ -1,4 +1,5 @@
 import { inject } from '@vercel/analytics';
+import { injectSpeedInsights } from '@vercel/speed-insights';
 
 import { drawPixelBackground } from '../ui/pixel-backgrounds.js';
 import { paintTigerPortrait, tigerCostume } from '../ui/major-tigers.js';
@@ -31,6 +32,9 @@ import './arcade.css';
 
 // Initialize Vercel Web Analytics
 inject();
+
+// Initialize Vercel Speed Insights
+injectSpeedInsights();
 
 const root = document.querySelector('#atlas');
 const storageKey = 'ku-life:atlas:v1';
