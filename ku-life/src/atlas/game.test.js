@@ -70,7 +70,7 @@ test('the mock free branch is idempotent and a new client sees the simulated pur
   assert.equal(await client.access(), 'purchase_required');
   assert.deepEqual(await client.start({ requestId: 'first' }), first);
   assert.deepEqual(await client.start({ requestId: 'second' }), { branchId: null });
-  assert.equal(await client.checkout(), '?rewind=preview-checkout');
+  assert.deepEqual(await client.checkout(), { checkoutUrl: '?rewind=preview-checkout' });
   client.completePurchase();
   const afterRedirect = createRewindAccess(null, storage);
   assert.equal(await afterRedirect.access(), 'unlimited');

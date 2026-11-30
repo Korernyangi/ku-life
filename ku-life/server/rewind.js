@@ -56,6 +56,10 @@ export const start = rewindHandler('POST', async (req, res, db, userId) => {
 });
 
 export const checkout = rewindHandler('POST', async (req, res, db, userId) => {
+  const status = await rewindRpc(db, 'rewind_access', { p_user: userId });
+  if (status === 'free' || status === 'unlimited') return res.status(409).json({ status });
+  if (status !== 'purchase_required') throw new Error('Invalid rewind access status');
+
   const url = new URL(process.env.GROBLE_CHECKOUT_URL);
   const product = process.env.GROBLE_CONTENT_ID?.trim();
   const amount = Number(process.env.GROBLE_AMOUNT_KRW);

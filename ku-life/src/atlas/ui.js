@@ -229,8 +229,14 @@ async function startRewind() {
   try {
     const draft = saveRewindDraft(panel.semester);
     if (panel.status === 'purchase_required') {
-      const checkoutUrl = await rewindClient.checkout();
-      if (rewindPanel === panel) location.assign(checkoutUrl);
+      const { checkoutUrl, status } = await rewindClient.checkout();
+      if (rewindPanel !== panel) return;
+      if (checkoutUrl) {
+        location.assign(checkoutUrl);
+      } else {
+        panel.status = status;
+        panel.message = '';
+      }
       return;
     }
     const { branchId } = await rewindClient.start(draft);

@@ -10,7 +10,7 @@ export function readRewindStorage(storage, key) {
 }
 
 export function createRewindAccess(getToken, mockStorage = null) {
-  async function request(path, body) {
+  async function request(path, body, acceptedError) {
     const token = await getToken();
     if (!token) throw new Error('로그인한 계정으로 이용권을 확인해 주세요.');
     const response = await fetch('/api/rewind-' + path, {
@@ -18,7 +18,9 @@ export function createRewindAccess(getToken, mockStorage = null) {
       headers: { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }) },
       ...(body && { body: JSON.stringify(body) }),
     });
-    if (!response.ok) throw new Error('치팅모드 서버에 연결하지 못했어요. 다시 시도해 주세요.');
+    if (!response.ok && response.status !== acceptedError) {
+      throw new Error('치팅모드 서버에 연결하지 못했어요. 다시 시도해 주세요.');
+    }
     return response.json();
   }
 
@@ -37,7 +39,7 @@ export function createRewindAccess(getToken, mockStorage = null) {
         write(demo);
         return { branchId };
       },
-      checkout: async () => '?rewind=preview-checkout',
+      checkout: async () => ({ checkoutUrl: '?rewind=preview-checkout' }),
       completePurchase() {
         write({ ...read(), status: 'unlimited' });
       },
@@ -60,12 +62,13 @@ export function createRewindAccess(getToken, mockStorage = null) {
       return { branchId };
     },
     async checkout() {
-      const { checkoutUrl } = await request('checkout', {});
+      const { checkoutUrl, status } = await request('checkout', {}, 409);
+      if (!checkoutUrl && (status === 'free' || status === 'unlimited')) return { status };
       const url = new URL(checkoutUrl);
       if (url.protocol !== 'https:' || !(url.hostname === 'groble.im' || url.hostname.endsWith('.groble.im'))) {
         throw new Error('그로블 결제 주소를 확인하지 못했어요.');
       }
-      return url.href;
+      return { checkoutUrl: url.href };
     },
   };
 }

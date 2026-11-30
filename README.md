@@ -22,6 +22,8 @@ https://ku-life-dqkk.vercel.app/
 | `POST /api/rewind-start` | `{ sourceId, semester, requestId }` | 승인 시 `{ branchId }`. 구매가 필요하면 `{ status: "purchase_required", branchId: null }` |
 | `POST /api/rewind-checkout` | `{}` | `{ checkoutUrl }`. 그로블 HTTPS 결제창 주소 |
 
+첫 무료 이용이 남아 있거나 무제한 이용권이 이미 있으면 결제창 API는 HTTP 409와 현재 `{ status }`를 반환합니다. 게임은 그 상태로 학기 선택 화면을 갱신합니다.
+
 무료 분기 사용과 분기 ID 발급은 한 번에 저장하고, 같은 계정의 동일한 `requestId`에는 처음 발급한 분기 ID를 반환합니다. 그로블의 결제 완료 후 이동 주소는 KU-LIFE의 `/?rewind=return`으로 설정합니다. 게임은 동일한 브라우저 탭에서 선택한 학기를 복원한 다음 이용권을 다시 조회합니다.
 
 `VITE_REWIND_PREVIEW=1`로 빌드한 뒤 `?rewind=preview`를 열면 모의 응답으로 확인할 수 있습니다. 실제 이용권 API를 연결한 배포에서는 `VITE_REWIND_ENABLED=1`로 빌드합니다. 일반 모드의 학기 시작 저장은 해당 기능을 켜고 플레이한 계정에 기록됩니다.
