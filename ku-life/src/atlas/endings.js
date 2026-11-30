@@ -260,8 +260,9 @@ export function endingChoices(history, id) {
 }
 
 export function endingScore({ stats, cash }, gpa, id) {
+  const statTarget = 20; // Keep published challenge scores comparable as stat caps change.
   const fractions = [
-    ...Object.keys(RULES.startingStats).map(key => stats[key] / RULES.statMax),
+    ...Object.keys(RULES.startingStats).map(key => stats[key] / statTarget),
     (gpa ?? 0) / RULES.maxGpa,
     cash / 2_500_000,
   ];

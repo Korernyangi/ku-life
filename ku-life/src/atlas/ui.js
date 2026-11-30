@@ -259,7 +259,7 @@ async function startRewind() {
 }
 
 function statIcons(key, value) {
-  return Array.from({ length: 10 }, (_, index) => {
+  return Array.from({ length: Math.ceil(RULES.statMax / 2) }, (_, index) => {
     const fill = Math.min(2, Math.max(0, value - index * 2));
     return statSprite(key, ['empty', 'half', 'full'][fill]);
   }).join('');
@@ -302,7 +302,7 @@ function statPanel() {
     const motion = delta > 0 ? ' increased' : delta < 0 ? ' decreased' : '';
     return `
     <div class="stat-row${motion}">
-      <div><dt>${name}</dt><dd>${stats[key]} <span>/ 20</span></dd></div>
+      <div><dt>${name}</dt><dd>${stats[key]} <span>/ ${RULES.statMax}</span></dd></div>
       <div class="sprite-meter">${statIcons(key, stats[key])}</div>
     </div>`;
   }).join('');

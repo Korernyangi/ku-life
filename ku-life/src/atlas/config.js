@@ -12,7 +12,7 @@ export const TERM_CALENDAR = [
 export const RULES = {
   startingStats: { hp: 16, intelligence: 6, social: 6, mental: 16 },
   statMin: 0,
-  statMax: 20,
+  statMax: 30,
   termStatTarget: 12,
   termStatAdjustment: .875,
   startingCash: 1_000_000,
@@ -30,6 +30,7 @@ export const RULES = {
   strongNetwork: 12,
   maxGpa: 4.5,
   semesterGrade: {
+    statCap: 20,
     base: 1.2,
     intelligence: 3.1,
     hp: .35,

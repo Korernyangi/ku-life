@@ -93,7 +93,7 @@ test('four integer stats, cash separate, locked choices and stale tokens are enf
   game.nextEvent();
   assert.equal(game.choose(0, stale), false);
   game.changeStats({ hp: 99, mental: -38, social: .8 });
-  assert.deepEqual(game.state.stats, { hp: 20, intelligence: 5, social: 6, mental: 0 });
+  assert.deepEqual(game.state.stats, { hp: 30, intelligence: 5, social: 6, mental: 0 });
   assert.equal(game.state.phase, 'event');
 });
 
@@ -126,6 +126,29 @@ test('zero health immediately ends a run while zero mental can trigger recovery'
   assert.equal(survived.event.choices.length, 1);
   play(survived, 0);
   assert.equal(survived.state.ending.id, 'recovery');
+});
+
+test('the infirmary offers limited recovery at exhaustion once per run, including after reload', () => {
+  const beforeSupport = semester => TERM_CALENDAR[semester - 1].slice(0, 6)
+    .map(slot => typeof slot === 'string' ? slot : slot.followUp);
+  const overworked = fixture('ipselenti', { phase: 'result', termEvents: beforeSupport(1), stats: { hp: 3 } });
+  assert.equal(overworked.nextEvent(), true);
+  assert.notEqual(overworked.event.id, 'health_crisis');
+
+  for (const [index, recovery, cashChange] of [[0, 2, 0], [1, 4, -45_000]]) {
+    const exhausted = fixture('ipselenti', { phase: 'result', termEvents: beforeSupport(1), stats: { hp: 2, mental: 16 } });
+    assert.equal(exhausted.nextEvent(), true);
+    assert.equal(exhausted.event.id, 'health_crisis');
+    play(exhausted, index);
+    assert.deepEqual(exhausted.state.receipt.stats, { hp: recovery, mental: 1 });
+    assert.equal(exhausted.state.receipt.cash, cashChange);
+
+    const resumed = new AtlasGame(JSON.parse(JSON.stringify({ ...exhausted.state,
+      semester: 2, eventId: 'koyeonjeon', termEvents: beforeSupport(2), stats: { ...exhausted.state.stats, hp: 2 },
+    })));
+    assert.equal(resumed.nextEvent(), true);
+    assert.notEqual(resumed.event.id, 'health_crisis');
+  }
 });
 
 test('paid outcomes, recorded experiences, inventory and delayed chains survive save and restore', () => {
@@ -200,6 +223,14 @@ test('shop purchases, future-only stock, passives and consumables use their defi
   const passive = fixture('walk', { inventory: { console: 1, equipment: 1 }, stats: { hp: 7, mental: 10 } });
   passive.finishTerm();
   assert.deepEqual(passive.state.gradeNotes.stats, { hp: 1, mental: 1 });
+
+  const oldMax = fixture('walk', { stats: { hp: 20 }, inventory: { vitamins: 3 } });
+  assert.equal(oldMax.use('vitamins'), true);
+  assert.equal(oldMax.state.stats.hp, 25);
+  const resumed = new AtlasGame(oldMax.state);
+  assert.equal(resumed.use('vitamins'), true);
+  assert.equal(resumed.state.stats.hp, 30);
+  assert.equal(resumed.use('vitamins'), false);
 });
 
 test('semester adjustment reduces high non-health stats and preserves final semester stats', () => {

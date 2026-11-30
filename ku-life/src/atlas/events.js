@@ -374,12 +374,12 @@ export const EVENTS = [
     repeat: true,
   },
   {
-    id: 'health_crisis', title: '보건실의 오후', scene: 'campus', kind: 'crisis', repeat: true,
-    requires: { anyStatuses: ['overwork', 'exhaustion', 'burnout'] },
+    id: 'health_crisis', title: '보건실의 오후', scene: 'campus', kind: 'crisis',
+    requires: { anyStatuses: ['exhaustion'] },
     description: '예정했던 활동을 쉬게 됐다. 보건실에서 체력에 맞춰 회복할 방법을 고민한다.',
     choices: [
-      pick('오늘 일정을 비우고 쉰다', '놓친 일정은 있었지만 한숨 자고 몸이 한결 가벼워졌다.', { hp: 6, mental: 2 }),
-      pick('진료를 받은 뒤 필요한 일만 한다', '진료를 받고 일정을 줄였다. 생활비 일부를 썼다.', { hp: 8, mental: 3 }, { cash: -45_000 }),
+      pick('오늘 일정을 비우고 쉰다', '놓친 일정은 있었지만 한숨 자고 몸이 조금 가벼워졌다.', { hp: 2, mental: 1 }),
+      pick('진료를 받은 뒤 필요한 일만 한다', '진료를 받고 일정을 줄였다. 생활비 일부를 썼다.', { hp: 4, mental: 1 }, { cash: -45_000 }),
     ],
   },
   {

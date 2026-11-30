@@ -332,7 +332,9 @@ export class AtlasGame {
     const conditionPenalty = (hp <= RULES.lowHealth ? grading.lowHealthPenalty : 0)
       + (mental <= RULES.lowMental ? grading.lowMentalPenalty : 0)
       + (this.statuses.includes('burnout') ? grading.burnoutPenalty : 0);
-    const aptitude = (intelligence * grading.intelligence + hp * grading.hp + mental * grading.mental) / RULES.statMax;
+    const { statCap } = grading;
+    const aptitude = (Math.min(intelligence, statCap) * grading.intelligence
+      + Math.min(hp, statCap) * grading.hp + Math.min(mental, statCap) * grading.mental) / statCap;
     const roll = (this.random() - .5) * grading.variation;
     const gpa = roundGpa(grading.base + aptitude + roll + s.boosts.currentGpa - conditionPenalty);
     s.grades.push(gpa);

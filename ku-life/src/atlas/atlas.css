@@ -219,7 +219,7 @@ button:disabled { cursor: default; }
 .stat-row dt, .stat-row dd, .balances dd { font-weight: 800; }
 .stat-row dd { font-variant-numeric: tabular-nums; }
 .stat-row dd span { color: #e6cdbd; font-size: .73rem; font-weight: 550; }
-.sprite-meter { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; margin-top: 4px; }
+.sprite-meter { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; margin-top: 4px; }
 .sprite-meter canvas { width: min(100%, 18px); height: auto; image-rendering: pixelated; }
 .stat-row.increased { animation: stat-up .6s ease-out; }
 .stat-row.decreased { animation: stat-down .6s ease-out; }
